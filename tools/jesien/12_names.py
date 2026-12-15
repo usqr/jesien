@@ -48,9 +48,10 @@ def _instances(font) -> None:
 def _stat(font) -> None:
     weights = [dict(value=w, name=n, flags=2 if w == 400 else 0) for w, n in WEIGHTS.items()]
     serifs = [dict(value=100, name="Serif", flags=2), dict(value=0, name="Sans")]
-    # GDI joins the value names in AxisOrdering, so SERF goes first: "Sans Bold", as in fvar
-    buildStatTable(font, [dict(tag="wght", name="Weight", ordering=1, values=weights),
-                          dict(tag="SERF", name="Serif", ordering=0, values=serifs)],
+    # GDI joins the value names in AxisOrdering, and the fontTools instancer (13_static.py)
+    # in record order, so SERF goes first in both: "Sans Bold", as in fvar
+    buildStatTable(font, [dict(tag="SERF", name="Serif", ordering=0, values=serifs),
+                          dict(tag="wght", name="Weight", ordering=1, values=weights)],
                    elidedFallbackName=2, macNames=False)
 
 

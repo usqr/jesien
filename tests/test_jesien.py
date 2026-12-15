@@ -193,3 +193,32 @@ def test_serif_kern_is_latovar_unless_the_pair_collides(fonts, weight):
 def test_intermediate_kern_is_between_the_masters(fonts):
     kerns = [_kern(_hb(JESIEN, wght=400, SERF=s), "AV") for s in (40, 70, 100)]
     assert min(kerns[0], kerns[2]) <= kerns[1] <= max(kerns[0], kerns[2])
+
+
+_spec_static = importlib.util.spec_from_file_location(
+    "jesien_static", ROOT / "tools/jesien/13_static.py"
+)
+static = importlib.util.module_from_spec(_spec_static)
+_spec_static.loader.exec_module(static)
+
+
+@pytest.mark.parametrize(
+    ("weight", "serf", "names"),
+    [
+        (700, 0, ("Jesien Sans", "Bold", "Jesien Sans Bold", "Jesien-SansBold", "Jesien",
+                   "Sans Bold")),
+        (100, 100, ("Jesien Hairline", "Regular", "Jesien Hairline", "Jesien-Hairline",
+                    "Jesien", "Hairline")),
+    ],
+)
+def test_a_static_instance_has_the_names_of_its_instance(fonts, weight, serf, names):
+    jesien, _ = fonts
+    font = static.instance(jesien, {"wght": weight, "SERF": serf})
+    assert tuple(font["name"].getDebugName(i) for i in (1, 2, 4, 6, 16, 17)) == names
+    assert "fvar" not in font and font["OS/2"].usWeightClass == weight
+
+
+def test_static_file_names_follow_the_postscript_names(fonts):
+    jesien, _ = fonts
+    names = [n for n, _ in static.instances(jesien)]
+    assert len(names) == 18 and "Jesien-SansBold" in names and "Jesien-Regular" in names

@@ -15,6 +15,9 @@ font. Accents, math signs, and arrows do not change. Greek small letters,
 Coptic, and punctuation get contrast only.
 
 - Font: `build/Jesien/fonts/Jesien[SERF,wght].ttf` and `.woff2`
+- Static fonts (one TTF and WOFF2 for each named instance): in the
+  [GitHub releases](https://github.com/usqr/jesien/releases), or
+  `uv run python tools/jesien/13_static.py "build/Jesien/fonts/Jesien[SERF,wght].ttf" outdir`
 
 The font has 18 named instances: the 9 LatoVar weights (Hairline to Black) at
 `SERF` 100, and the same weights at `SERF` 0 with the style names `Sans`,
