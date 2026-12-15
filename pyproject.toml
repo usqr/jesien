@@ -36,7 +36,8 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["tools/old", "tools/*.vfpy", "tools/00_mgr.py", "tools/03_build_lato_fontmake.py"]
+# tools/jesien holds the design spike scripts, which are not formatted for ruff
+extend-exclude = ["tools/old", "tools/jesien", "tools/*.vfpy", "tools/00_mgr.py", "tools/03_build_lato_fontmake.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "C90"]
@@ -52,6 +53,6 @@ extraPaths = ["tools/latovar"]
 [tool.ruff.lint.isort]
 known-first-party = ["design_fixes", "hinting",
     "android", "pipeline", "config", "finalize", "fl9_run", "preflight", "proof", "reference",
-    "conftest", "known_issues", "test_font_parity", "test_font_shaping", "test_font_visual",
+    "conftest", "known_issues", "test_font_parity", "test_font_shaping", "test_font_visual", "test_jesien",
     "test_pipeline_units",
 ]

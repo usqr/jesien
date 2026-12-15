@@ -1,3 +1,50 @@
+# Jesien
+
+Jesien is a serif variant of LatoVar for long text. It is a variable font with
+two axes:
+
+| Axis | Range | Default | Effect |
+|---|---|---|---|
+| `wght` | 100–900 | 400 | Weight, as in LatoVar |
+| `SERF` | 0–100 | 100 | 0 is LatoVar, 40 is a short serif, 100 is the text serif |
+
+At `SERF` 100 the font has rounded slab serifs, soft drops on stroke ends (for
+example `a c f r s`), and vertical stroke contrast. At `SERF` 0 the glyphs have
+the same widths and shapes as LatoVar. All 3,055 LatoVar glyphs are in the
+font. Accents, math signs, and arrows do not change. Greek small letters,
+Coptic, and punctuation get contrast only.
+
+- Font: `build/Jesien/fonts/Jesien[SERF,wght].ttf` and `.woff2`
+- Glyph page with sliders: [docs/jesien-glyph-set.html](docs/jesien-glyph-set.html)
+- Design notes: [tools/jesien/DESIGN.md](tools/jesien/DESIGN.md)
+- Tests: `uv run pytest tests/test_jesien.py`
+
+Build the font from the LatoVar font (about 1.5 minutes):
+
+```sh
+mkdir -p /tmp/jesien-work
+uv run python tools/jesien/9_full_font.py /tmp/jesien-work build/Jesien/fonts tools/jesien/refs.py
+uv run python tools/jesien/check_full.py tools/jesien/refs.py "build/Jesien/fonts/Jesien[SERF,wght].ttf"
+```
+
+The generator in `tools/jesien/` is design spike code. The scripts are numbered
+in the order of the design steps, and each one runs the earlier ones.
+
+Known limits:
+
+- Kerning is the LatoVar kerning. It does not include the serifs.
+- At weight 100 some joins have small bends.
+- There is no italic.
+
+Jesien is a fork of [usqr/lato-var](https://github.com/usqr/lato-var). It is a
+Modified Version of the Lato fonts under the SIL Open Font License. "Lato" is a
+Reserved Font Name, so the font name does not contain it. Jesień is Polish for
+autumn, the season after Lato (summer).
+
+The LatoVar README follows.
+
+---
+
 # LatoVar (lato-var)
 
 LatoVar is a variable font version of Lato with a `wght` axis (100–900), made
