@@ -98,6 +98,14 @@ values. A pair gets a looser kern only where the serifs collide:
   the glyphs in the cmap for a letter, a number or a punctuation character
   are checked.
 
+- A new pair is made only for two glyphs that can be next to each other in
+  text: the same script, or one glyph is common (a number or punctuation) or
+  has no code point. Without this rule, pairs of two scripts (for example
+  Greek Extended and Latin) made the font 25% larger. With it, the build adds
+  50,802 pairs, and the TTF is 13.8% larger than without kerning.
+- The left class 0 of the class table is a real class with kerned cells
+  (`i`, `j`, `í` and others). Its members are checked as class members.
+
 As a result, `rv`, `rn` and `ry` keep kern 0, and the goal for them is
 removed. The sections below record approach A as it was designed.
 

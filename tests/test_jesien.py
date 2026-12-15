@@ -89,6 +89,15 @@ def _distances(font: TTFont, text: str) -> np.ndarray:
 
 
 PAIRS = [a + b for a in KERN_LETTERS for b in KERN_LETTERS]
+CLASS_ZERO = [
+    a + b for a in "iíj" for b in "lhbHBE"
+]  # left glyphs in the class 0 of the kern table
+
+
+def _same_text(font: TTFont, pairs: list[str]) -> list[str]:
+    """The pairs whose glyphs can be next to each other in text (not two scripts)."""
+    scripts = kerning.scripts(font)
+    return [p for p in pairs if kerning.can_meet(scripts, *_pair_names(font, p))]
 
 
 @pytest.mark.parametrize("weight", [100, 400, 900])
@@ -102,7 +111,9 @@ def test_serf_zero_keeps_latovar_kerning(fonts, weight):
 def test_no_new_collisions_at_serf_100(fonts, weight):
     sans, serif = _jesien(weight, 0), _jesien(weight, 100)
     new = [
-        p for p in PAIRS if np.nanmin(_distances(serif, p)) < 0 <= np.nanmin(_distances(sans, p))
+        p
+        for p in _same_text(serif, PAIRS + CLASS_ZERO)
+        if np.nanmin(_distances(serif, p)) < 0 <= np.nanmin(_distances(sans, p))
     ]
     assert new == []
 

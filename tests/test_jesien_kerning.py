@@ -149,11 +149,34 @@ def test_a_class_pair_that_collides_gets_a_looser_exception():
 
 
 @pytest.mark.font
+def test_a_left_class_zero_pair_that_collides_gets_an_exception():
+    master = _kerned(True)[400, 100]  # "i" has no left class; the class 0 cell for H is -15
+    assert kerning.pair_value(master, "i", "H") > kerning.pair_value(latovar(400), "i", "H")
+    assert _min_distance(master, "i", "H") >= kerning.MIN_GAP
+
+
+@pytest.mark.font
 def test_an_unkerned_pair_that_overlaps_gets_an_exception():
-    masters, ya = _kerned(True), latovar(400).getBestCmap()[ord("Я")]
-    assert kerning.pair_value(masters[400, 100], "A", ya) > 0
-    assert _min_distance(masters[400, 100], "A", ya) >= 0
-    assert kerning.pair_value(masters[400, 0], "A", ya) == 0
+    cmap = latovar(400).getBestCmap()
+    masters, a, ya = _kerned(True), cmap[ord("А")], cmap[ord("Я")]
+    assert kerning.pair_value(masters[400, 100], a, ya) > 0
+    assert _min_distance(masters[400, 100], a, ya) >= 0
+    assert kerning.pair_value(masters[400, 0], a, ya) == 0
+
+
+@pytest.mark.font
+def test_a_pair_of_two_scripts_gets_no_exception():
+    ya = latovar(400).getBestCmap()[ord("Я")]
+    assert _min_distance(_kerned(True)[400, 100], "A", ya) < 0
+    assert kerning.pair_value(_kerned(True)[400, 100], "A", ya) == 0
+
+
+@pytest.mark.font
+def test_scripts_give_none_for_common_glyphs():
+    scripts = kerning.scripts(latovar(400))
+    assert (scripts["A"], scripts["period"], scripts["zero"]) == ("LATIN", None, None)
+    assert kerning.can_meet(scripts, "A", "period")
+    assert not kerning.can_meet(scripts, "A", latovar(400).getBestCmap()[ord("Я")])
 
 
 @pytest.mark.font

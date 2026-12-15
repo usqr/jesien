@@ -4,6 +4,8 @@ Design: docs/superpowers/specs/2026-12-15-jesien-serif-kerning-design.md
 The serif spacing (SHIFT) gives each side of a glyph its space, so each pair keeps its LatoVar
 kern at all SERF values (the user's decision on 2026-12-15, the "per side" rule). A pair gets
 a looser kern only where the ink of a serif master comes nearer than the collision limit.
+A new exception pair is made only for two glyphs that can be next to each other in text
+(can_meet), so that the font does not get larger for pairs of two scripts.
 """
 import unicodedata
 from collections import Counter
@@ -193,6 +195,23 @@ class _Floor:
         return np.ceil(np.round(limit - np.nanmin(bs, axis=1), 3))  # no float noise above k0
 
 
+def scripts(font) -> dict:
+    """The script of each encoded glyph: the first word of the Unicode name of a letter
+    (LATIN, CYRILLIC, GREEK...), None for a number, punctuation or other common glyph."""
+    out = {}
+    for u, g in sorted(font.getBestCmap().items()):
+        letter = unicodedata.category(chr(u))[0] == "L"
+        out.setdefault(g, unicodedata.name(chr(u), " ").split()[0] if letter else None)
+    return out
+
+
+def can_meet(scripts: dict, left: str, right: str) -> bool:
+    """True if the two glyphs can be next to each other in text: the same script, or one of
+    them is common or has no code point (an alternate that a feature puts in the text)."""
+    a, b = scripts.get(left), scripts.get(right)
+    return a is None or b is None or a == b
+
+
 def _kern_pairs(st, floor, stats) -> None:
     """Format 1: a pair with ink gets a looser value where it collides."""
     recs = [(left, r) for left, ps in zip(st.Coverage.glyphs, st.PairSet, strict=True)
@@ -207,24 +226,26 @@ def _kern_pairs(st, floor, stats) -> None:
             stats["pairs"] += 1
 
 
-def _members(class_def, glyphs, count: int, floor) -> list[list[str]]:
-    """The glyphs with ink in each class, in glyph-ID order; class 0 stays empty."""
+def _members(class_def, glyphs, count: int, floor, zero: bool) -> list[list[str]]:
+    """The glyphs with ink in each class, in glyph-ID order. Class 0 stays empty unless zero:
+    in ClassDef1 class 0 holds the covered glyphs without a class, and its cells are kerned."""
     out = [[] for _ in range(count)]
     for g in glyphs:
         c = class_def.get(g, 0)
-        if c and floor.inked(g):
+        if (c or zero) and floor.inked(g):
             out[c].append(g)
     return out
 
 
 def _kern_classes(font, st, floor, singles, exceptions) -> None:
-    """Format 2: the cells keep their values; a member pair that collides gets an exception."""
-    order = font.getGlyphOrder()
-    lefts = _members(st.ClassDef1.classDefs, st.Coverage.glyphs, st.Class1Count, floor)
-    rights = _members(st.ClassDef2.classDefs, order, st.Class2Count, floor)
+    """Format 2: the cells keep their values; a member pair that collides gets an exception.
+    Right class 0 is not here: _unkerned_collisions checks it."""
+    order, meet = font.getGlyphOrder(), scripts(font)
+    lefts = _members(st.ClassDef1.classDefs, st.Coverage.glyphs, st.Class1Count, floor, True)
+    rights = _members(st.ClassDef2.classDefs, order, st.Class2Count, floor, False)
     flat = [g for c in range(1, st.Class2Count) for g in rights[c]]
     col = np.array([c for c in range(1, st.Class2Count) for _ in rights[c]])
-    for c1 in range(1, st.Class1Count):
+    for c1 in range(st.Class1Count):
         if not lefts[c1] or not flat:
             continue
         row = st.Class1Record[c1].Class2Record
@@ -232,7 +253,7 @@ def _kern_classes(font, st, floor, singles, exceptions) -> None:
         k = raise_to(floor(lefts[c1], flat, k0), k0)
         for i in np.flatnonzero(k != k0):
             pair = (lefts[c1][i // len(flat)], flat[i % len(flat)])
-            if pair not in singles:
+            if pair not in singles and can_meet(meet, *pair):
                 exceptions[pair] = int(k[i])
 
 
@@ -240,21 +261,21 @@ def _unkerned_collisions(font, st, floor, singles, exceptions) -> None:
     """A pair that the class table does not kern (its left glyph is not in the coverage, or
     its right glyph is in class 0) gets an exception only where the ink of the two glyphs
     overlaps and did not overlap at SERF 0. Only text glyphs are checked: the glyphs in the
-    cmap for a letter, a number or a punctuation character (TEXT).
+    cmap for a letter, a number or a punctuation character (TEXT), in pairs that can_meet.
 
     The kern of these pairs is 0 (no class 0 cell has a value). Only a pair with a box gap
     less than 0 at the serif master can overlap, so the profiles are compared for those.
     """
     text = {g for u, g in font.getBestCmap().items() if unicodedata.category(chr(u))[0] in TEXT}
     inked = [g for g in font.getGlyphOrder() if g in text and floor.inked(g)]
-    covered, classes = set(st.Coverage.glyphs), st.ClassDef2.classDefs
+    covered, classes, meet = set(st.Coverage.glyphs), st.ClassDef2.classDefs, scripts(font)
     white_r = np.array([floor.ps[g].advance - floor.ps[g].box[1] for g in inked])
     white_l = np.array([floor.ps[g].box[0] for g in inked])
     free_l = np.array([g not in covered for g in inked])
     free_r = np.array([not classes.get(g, 0) for g in inked])
     near = (white_r[:, None] + white_l[None, :] < 0) & (free_l[:, None] | free_r[None, :])
     pairs = [(inked[i], inked[j]) for i, j in np.argwhere(near)
-             if (inked[i], inked[j]) not in singles]
+             if (inked[i], inked[j]) not in singles and can_meet(meet, inked[i], inked[j])]
     if not pairs:
         return
     zero = np.zeros(len(pairs), dtype=int)
