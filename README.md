@@ -15,11 +15,22 @@ font. Accents, math signs, and arrows do not change. Greek small letters,
 Coptic, and punctuation get contrast only.
 
 - Font: `build/Jesien/fonts/Jesien[SERF,wght].ttf` and `.woff2`
+- Static fonts (one TTF and WOFF2 for each named instance, without overlapping
+  contours): in the
+  [GitHub releases](https://github.com/usqr/jesien/releases), or
+  `uv run python tools/jesien/13_static.py "build/Jesien/fonts/Jesien[SERF,wght].ttf" outdir`
+
+The font has 18 named instances: the 9 LatoVar weights (Hairline to Black) at
+`SERF` 100, and the same weights at `SERF` 0 with the style names `Sans`,
+`Sans Bold`, and so on. Installed fonts show only these instances in font
+menus and in Chrome and Edge. To use other `SERF` values, use the `.woff2`
+file with `font-variation-settings` on a web page.
+
 - Glyph page with sliders: [docs/jesien-glyph-set.html](docs/jesien-glyph-set.html)
 - Design notes: [tools/jesien/DESIGN.md](tools/jesien/DESIGN.md)
 - Tests: `uv run pytest tests/test_jesien.py`
 
-Build the font from the LatoVar font (about 1.5 minutes):
+Build the font from the LatoVar font (about 2 minutes):
 
 ```sh
 mkdir -p /tmp/jesien-work
@@ -32,9 +43,23 @@ in the order of the design steps, and each one runs the earlier ones.
 
 Known limits:
 
-- Kerning is the LatoVar kerning. It does not include the serifs.
+- Kerning is the LatoVar kerning. A pair that collides at `SERF` 40 or 100 gets
+  a looser kern in that master.
 - At weight 100 some joins have small bends.
 - There is no italic.
+- In the static fonts, a small number of glyphs keep overlapping contours with
+  the overlap flag set (0 to 51 in each font, most at the thin weights). For
+  these glyphs, `skia-pathops` gives a wrong shape, for example `tau`.
+- On Linux, fontconfig puts all instances in the family `Jesien`. A CSS
+  `font-family` and `font-weight` select the serif instance. To get a sans
+  instance, select its style name, for example `Jesien:style=Sans Bold`.
+- On Windows, the `SERF` 0 instances are in a second family, `Jesien Sans`.
+- CSS `local()` with an instance name finds the file, but the browser does not
+  use that instance. On Linux, `local("Jesien Sans Bold")` gives the sans at
+  `wght` 400. On Windows, Edge gives the default instance (serif, `wght` 400),
+  also for the sans names. Edge does not find a font by the PostScript name of
+  an instance, for example `Jesien-SansBold`. To get the sans on a web page,
+  use `font-family: "Jesien Sans"` (Windows only) or the `.woff2` file.
 
 Jesien is a fork of [usqr/lato-var](https://github.com/usqr/lato-var). It is a
 Modified Version of the Lato fonts under the SIL Open Font License. "Lato" is a
