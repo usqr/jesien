@@ -81,6 +81,13 @@ def test_stat_names_each_instance_value(fonts):
     assert name.getDebugName(stat.ElidedFallbackNameID) == "Regular"
 
 
+def test_stat_puts_serf_before_wght_in_style_names(fonts):
+    """GDI joins STAT value names in AxisOrdering: "Sans Bold", as in fvar, not "Bold Sans"."""
+    jesien, _ = fonts
+    order = {a.AxisTag: a.AxisOrdering for a in jesien["STAT"].table.DesignAxisRecord.Axis}
+    assert order == {"SERF": 0, "wght": 1}
+
+
 def test_no_unused_names(fonts):
     jesien, _ = fonts
     used = {a.axisNameID for a in jesien["fvar"].axes}

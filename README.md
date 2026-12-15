@@ -46,6 +46,11 @@ Known limits:
 - On Linux, fontconfig puts all instances in the family `Jesien`. A CSS
   `font-family` and `font-weight` select the serif instance. To get a sans
   instance, select its style name, for example `Jesien:style=Sans Bold`.
+- On Windows, the `SERF` 0 instances are in a second family, `Jesien Sans`.
+- CSS `local()` finds the file by an instance name, but the browser then uses
+  the default instance (`wght` 400). Use `font-weight` to select the weight.
+  Edge on Windows does not find a font by the PostScript name of an instance,
+  for example `Jesien-SansBold`.
 
 Jesien is a fork of [usqr/lato-var](https://github.com/usqr/lato-var). It is a
 Modified Version of the Lato fonts under the SIL Open Font License. "Lato" is a
