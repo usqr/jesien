@@ -32,7 +32,8 @@ in the order of the design steps, and each one runs the earlier ones.
 
 Known limits:
 
-- Kerning is the LatoVar kerning. It does not include the serifs.
+- Kerning is the LatoVar kerning. A pair that collides at `SERF` 40 or 100 gets
+  a looser kern in that master.
 - At weight 100 some joins have small bends.
 - There is no italic.
 
