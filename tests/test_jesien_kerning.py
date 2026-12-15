@@ -1,5 +1,6 @@
 """Unit tests of the Jesien serif kerning: the gap measure, the solver and the masters."""
 
+import copy
 import importlib.util
 from functools import cache
 from pathlib import Path
@@ -57,6 +58,12 @@ def test_solve_sets_small_kerns_to_zero():
     assert k.tolist() == [0]
 
 
+def test_solve_keeps_the_preferred_kern_when_the_gap_is_flat():
+    b, prefer = np.array([[500.0, 600.0]]), np.array([-40])
+    k = kerning.solve(b, np.array([300.0]), 300, np.array([-np.inf]), prefer)
+    assert k.tolist() == [-40]
+
+
 @pytest.mark.font
 def test_base_uses_the_box_gap_when_rows_do_not_overlap():
     font = latovar(400)
@@ -77,3 +84,85 @@ def test_profile_of_n_has_two_stems_at_half_x_height():
     row = int(np.argmin(np.abs(ys - x_height / 2)))
     assert not np.isnan(n.left[row]) and not np.isnan(n.right[row])
     assert n.left[row] < n.right[row]
+
+
+def _subtables(font: TTFont) -> list:
+    return [getattr(st, "ExtSubTable", st) for st in kerning.kern_lookup(font).SubTable]
+
+
+def _values(font: TTFont) -> dict:
+    """Every kern value of the font: glyph pairs and class cells."""
+    out = {}
+    for i, st in enumerate(_subtables(font)):
+        if st.Format == 1:
+            for left, pair_set in zip(st.Coverage.glyphs, st.PairSet, strict=True):
+                for rec in pair_set.PairValueRecord:
+                    value = getattr(rec.Value1, "XAdvance", 0) or 0
+                    out[i, left, rec.SecondGlyph] = value
+        else:
+            for c1, row in enumerate(st.Class1Record):
+                for c2, cell in enumerate(row.Class2Record):
+                    out[i, c1, c2] = getattr(cell.Value1, "XAdvance", 0) or 0
+    return out
+
+
+def _structure(font: TTFont) -> list:
+    return [
+        (st.Format, tuple(st.Coverage.glyphs), tuple(k for k in _values(font) if k[0] == i))
+        for i, st in enumerate(_subtables(font))
+    ]
+
+
+def _masters(change=None) -> dict:
+    """Nine masters at weight 400 that are copies of LatoVar; change(font) edits SERF 100."""
+    masters = {(400, s): copy.deepcopy(latovar(400)) for s in (0, 40, 100)}
+    if change:
+        change(masters[400, 100])
+    return masters
+
+
+def _wider_v(font: TTFont) -> None:
+    name = font.getBestCmap()[ord("V")]
+    font["glyf"][name].coordinates.translate((100, 0))
+    font["glyf"][name].recalcBounds(font["glyf"])
+    advance, lsb = font["hmtx"][name]
+    font["hmtx"][name] = (advance + 200, lsb + 100)
+
+
+@cache
+def _kerned(wider: bool) -> dict:
+    masters = _masters(_wider_v if wider else None)
+    kerning.kern_masters(masters, {400: latovar(400)})
+    return masters
+
+
+@pytest.mark.font
+def test_identity_masters_keep_the_latovar_kerning():
+    reference = _values(latovar(400))
+    for master in _kerned(False).values():
+        values = _values(master)
+        assert len(values) == len(reference)
+        wrong = [k for k, v in reference.items() if abs(values[k] - v) > kerning.ZERO]
+        assert wrong == []
+
+
+@pytest.mark.font
+def test_wider_glyph_gets_a_tighter_kern():
+    reference, master = latovar(400), _kerned(True)[400, 100]
+    before = kerning.pair_value(reference, "A", "V")
+    assert kerning.pair_value(master, "A", "V") == pytest.approx(before - 100, abs=2)
+    assert kerning.pair_value(master, "n", "n") == 0
+
+
+@pytest.mark.font
+def test_all_masters_have_the_same_gpos_structure():
+    structures = [_structure(master) for master in _kerned(True).values()]
+    assert all(s == structures[0] for s in structures)
+
+
+@pytest.mark.font
+def test_glyph_without_ink_keeps_its_value():
+    reference, master = latovar(400), _kerned(True)[400, 100]
+    pairs = [(k[1], k[2]) for k in _values(reference) if len(k) == 3 and k[2] == "space"]
+    left, right = pairs[0]
+    assert kerning.pair_value(master, left, right) == kerning.pair_value(reference, left, right)
