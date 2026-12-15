@@ -33,37 +33,6 @@ def latovar(weight: int) -> TTFont:
     return instancer.instantiateVariableFont(TTFont(LATOVAR), {"wght": weight})
 
 
-def test_gap_counts_only_rows_with_ink_in_the_two_glyphs():
-    gap = kerning.gap(np.array([[100.0, NAN, 300.0]]), np.array([0]), 1000)
-    assert gap.tolist() == [200]
-
-
-def test_gap_limits_open_rows_to_cap():
-    gap = kerning.gap(np.array([[100.0, 900.0]]), np.array([0]), 300)
-    assert gap.tolist() == [200]
-
-
-def test_solve_returns_the_kern_that_gives_the_target():
-    k = kerning.solve(np.array([[200.0, 200.0]]), np.array([150.0]), 1000, np.array([-np.inf]))
-    assert k.tolist() == [-50]
-
-
-def test_solve_obeys_the_collision_limit():
-    k = kerning.solve(np.array([[50.0, 400.0]]), np.array([100.0]), 1000, np.array([20.0]))
-    assert k.tolist() == [-30]
-
-
-def test_solve_sets_small_kerns_to_zero():
-    k = kerning.solve(np.array([[200.0, 200.0]]), np.array([205.0]), 1000, np.array([-np.inf]))
-    assert k.tolist() == [0]
-
-
-def test_solve_keeps_the_preferred_kern_when_the_gap_is_flat():
-    b, prefer = np.array([[500.0, 600.0]]), np.array([-40])
-    k = kerning.solve(b, np.array([300.0]), 300, np.array([-np.inf]), prefer)
-    assert k.tolist() == [-40]
-
-
 @pytest.mark.font
 def test_base_uses_the_box_gap_when_rows_do_not_overlap():
     font = latovar(400)
@@ -121,37 +90,70 @@ def _masters(change=None) -> dict:
     return masters
 
 
-def _wider_v(font: TTFont) -> None:
-    name = font.getBestCmap()[ord("V")]
-    font["glyf"][name].coordinates.translate((100, 0))
-    font["glyf"][name].recalcBounds(font["glyf"])
-    advance, lsb = font["hmtx"][name]
-    font["hmtx"][name] = (advance + 200, lsb + 100)
+def _move(font: TTFont, char: str, dx: int, wider: int) -> None:
+    """Move the outline of a glyph by dx, and make its advance wider.
+
+    A composite that uses the glyph as its first component moves with it, so it gets the
+    same advance change, as the serif generator gives it.
+    """
+    glyf, name = font["glyf"], font.getBestCmap()[ord(char)]
+    glyf[name].coordinates.translate((dx, 0))
+    users = [
+        g for g in glyf.keys() if glyf[g].isComposite() and glyf[g].components[0].glyphName == name
+    ]
+    for g in [name, *users]:
+        glyf[g].recalcBounds(glyf)
+        advance, lsb = font["hmtx"][g]
+        font["hmtx"][g] = (advance + wider, lsb + dx)
+
+
+def _changed(font: TTFont) -> None:
+    """V moves right in its box. H and Я move left, so that pairs with them on the right collide."""
+    _move(font, "V", 100, 0)
+    _move(font, "H", -400, 0)
+    _move(font, "Я", -400, 0)
 
 
 @cache
-def _kerned(wider: bool) -> dict:
-    masters = _masters(_wider_v if wider else None)
+def _kerned(changed: bool) -> dict:
+    masters = _masters(_changed if changed else None)
     kerning.kern_masters(masters, {400: latovar(400)})
     return masters
+
+
+def _min_distance(font: TTFont, left: str, right: str) -> float:
+    ys, glyphs = kerning.rows(font), font.getGlyphSet()
+    base = kerning.base(kerning.profile(glyphs, left, ys), kerning.profile(glyphs, right, ys))
+    return float(np.nanmin(base)) + kerning.pair_value(font, left, right)
 
 
 @pytest.mark.font
 def test_identity_masters_keep_the_latovar_kerning():
     reference = _values(latovar(400))
     for master in _kerned(False).values():
-        values = _values(master)
-        assert len(values) == len(reference)
-        wrong = [k for k, v in reference.items() if abs(values[k] - v) > kerning.ZERO]
-        assert wrong == []
+        assert _values(master) == reference
 
 
 @pytest.mark.font
-def test_wider_glyph_gets_a_tighter_kern():
+def test_a_pair_without_a_collision_keeps_its_kern():
     reference, master = latovar(400), _kerned(True)[400, 100]
-    before = kerning.pair_value(reference, "A", "V")
-    assert kerning.pair_value(master, "A", "V") == pytest.approx(before - 100, abs=2)
+    assert kerning.pair_value(master, "A", "V") == kerning.pair_value(reference, "A", "V")
     assert kerning.pair_value(master, "n", "n") == 0
+
+
+@pytest.mark.font
+def test_a_class_pair_that_collides_gets_a_looser_exception():
+    master = _kerned(True)[400, 100]
+    assert kerning.pair_value(master, "I", "H") > 0
+    assert _min_distance(master, "I", "H") >= kerning.MIN_GAP
+
+
+@pytest.mark.font
+def test_an_unkerned_pair_that_overlaps_gets_an_exception():
+    masters, ya = _kerned(True), latovar(400).getBestCmap()[ord("Я")]
+    assert kerning.pair_value(masters[400, 100], "A", ya) > 0
+    assert _min_distance(masters[400, 100], "A", ya) >= 0
+    assert kerning.pair_value(masters[400, 0], "A", ya) == 0
 
 
 @pytest.mark.font
@@ -166,3 +168,9 @@ def test_glyph_without_ink_keeps_its_value():
     pairs = [(k[1], k[2]) for k in _values(reference) if len(k) == 3 and k[2] == "space"]
     left, right = pairs[0]
     assert kerning.pair_value(master, left, right) == kerning.pair_value(reference, left, right)
+
+
+def test_raise_to_keeps_k0_or_rounds_up_to_a_quant_step():
+    floor = np.array([-200.0, -101.0, -95.0, 3.0])
+    k0 = np.array([-100, -100, -100, 0])
+    assert kerning.raise_to(floor, k0).tolist() == [-100, -100, -90, 10]

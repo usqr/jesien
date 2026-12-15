@@ -1,6 +1,6 @@
 # Jesien serif kerning: design
 
-Date: 2026-12-15. Status: draft for approval.
+Date: 2026-12-15. Status: approved; the kern rule changed during Task 3 (see the decision below).
 
 ## Intent
 
@@ -68,6 +68,38 @@ user's decision).
   Rejected.
 
 The user picked A.
+
+## Decision on 2026-12-15: the per-side rule (replaces approach A)
+
+The build of Task 3 showed two problems of approach A:
+
+- The measure `mean(min(d(y), CAP))` is flat for diagonal pairs. At `wght`
+  400, every row of `AV` at `SERF` 100 is wider than `CAP` (486 units), so
+  the measure cannot find a kern.
+- With a measure that is linear in the kern (the depth starts at the ink
+  edge of each glyph, as in HT Letterspacer), a reference for each side of a
+  glyph gives the LatoVar kern for almost all pairs. Only a mean of the two
+  sides (the self-pair rule) or the `nn` rule changes the kern. The
+  self-pair rule gave `AV` −65 and `VA` −151, because the serifs of `A` and
+  `V` are not symmetrical. The `nn` rule gave `oo` +58, because round glyphs
+  get no `SHIFT`.
+
+The user chose the per-side rule: the serif spacing (`SHIFT`) gives each
+side of a glyph its space, so each pair keeps its LatoVar kern at all `SERF`
+values. A pair gets a looser kern only where the serifs collide:
+
+- A kerned pair (a format 1 pair or a class member) gets the smallest kern,
+  in steps of `QUANT` (10) from the LatoVar kern, that keeps the minimum of
+  d(y) at or above the minimum at `SERF` 0, or `MIN_GAP` (20), which is the
+  smaller. A class member gets its own format 1 pair; the class cells do not
+  change.
+- A pair that the class table does not kern gets a pair only where the ink
+  of the two glyphs overlaps at the serif master and not at `SERF` 0. Only
+  the glyphs in the cmap for a letter, a number or a punctuation character
+  are checked.
+
+As a result, `rv`, `rn` and `ry` keep kern 0, and the goal for them is
+removed. The sections below record approach A as it was designed.
 
 ## Design
 

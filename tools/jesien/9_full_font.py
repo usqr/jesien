@@ -272,6 +272,11 @@ if __name__ == "__main__" and not os.environ.get("ONLY_PLAN"):
                 if n.nameID == 3: n.string = "Jesien-Regular"
             fn = f"{WORK}/{w}-{pos}.ttf"; m.save(fn); ds.addSourceDescriptor(path=fn, name=f"{w}-{pos}", location={"Weight": w, "Serif": pos}); print(w, pos, flush=True)
     print("report", len(REPORT), sorted(REPORT, key=str)[:60])
+    import importlib.util  # the serif kerning: 11_kerning.py, see its docstring
+    spec = importlib.util.spec_from_file_location("jesien_kerning", HERE + "/11_kerning.py"); KM = importlib.util.module_from_spec(spec); spec.loader.exec_module(KM)
+    masters = {(w, pos): TTFont(f"{WORK}/{w}-{pos}.ttf", lazy=False) for w in (400, 100, 900) for pos in (100, 40, 0)}
+    print("kerning", KM.kern_masters(masters, W), flush=True)
+    for (w, pos), m in masters.items(): m.save(f"{WORK}/{w}-{pos}.ttf")
     ds.write(WORK + "/r.designspace"); vf = vbuild(WORK + "/r.designspace")[0]
     for q in vf["glyf"].glyphs.values():
         if getattr(q, "numberOfContours", 0) > 0: q.flags[0] |= 0x40
