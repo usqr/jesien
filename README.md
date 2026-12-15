@@ -15,7 +15,8 @@ font. Accents, math signs, and arrows do not change. Greek small letters,
 Coptic, and punctuation get contrast only.
 
 - Font: `build/Jesien/fonts/Jesien[SERF,wght].ttf` and `.woff2`
-- Static fonts (one TTF and WOFF2 for each named instance): in the
+- Static fonts (one TTF and WOFF2 for each named instance, without overlapping
+  contours): in the
   [GitHub releases](https://github.com/usqr/jesien/releases), or
   `uv run python tools/jesien/13_static.py "build/Jesien/fonts/Jesien[SERF,wght].ttf" outdir`
 
@@ -46,6 +47,9 @@ Known limits:
   a looser kern in that master.
 - At weight 100 some joins have small bends.
 - There is no italic.
+- In the static fonts, a small number of glyphs keep overlapping contours with
+  the overlap flag set (0 to 51 in each font, most at the thin weights). For
+  these glyphs, `skia-pathops` gives a wrong shape, for example `tau`.
 - On Linux, fontconfig puts all instances in the family `Jesien`. A CSS
   `font-family` and `font-weight` select the serif instance. To get a sans
   instance, select its style name, for example `Jesien:style=Sans Bold`.

@@ -222,3 +222,56 @@ def test_static_file_names_follow_the_postscript_names(fonts):
     jesien, _ = fonts
     names = [n for n, _ in static.instances(jesien)]
     assert len(names) == 18 and "Jesien-SansBold" in names and "Jesien-Regular" in names
+
+
+def _area(glyphs, name: str, union: bool) -> float:
+    import pathops
+
+    path = pathops.Path()
+    glyphs[name].draw(pathops.PathPen(path, glyphs))
+    if union:
+        path.simplify()
+    return path.area
+
+
+def _flagged(font) -> set[str]:
+    glyf = font["glyf"]
+    return {g for g in glyf.keys()
+            if (glyf[g].isComposite() and glyf[g].components[0].flags & static.OVERLAP_COMPOUND)
+            or (not glyf[g].isComposite() and glyf[g].numberOfContours > 0
+                and glyf[g].flags[0] & static.OVERLAP_SIMPLE)}
+
+
+@pytest.fixture(scope="module")
+def semibold(fonts):
+    return static.instance(fonts[0], {"wght": 600, "SERF": 100})
+
+
+def test_a_static_glyph_renders_as_in_the_variable_font(fonts, semibold):
+    variable = instancer.instantiateVariableFont(
+        fonts[0], {"wght": 600, "SERF": 100}, overlap=instancer.OverlapMode.KEEP_AND_SET_FLAGS)
+    before, after = static._render(variable), static._render(semibold)
+    order = semibold.getGlyphOrder()
+    assert [g for g, a, b in zip(order, before, after, strict=True) if static._changed(a, b)] == []
+
+
+def test_a_glyph_that_pathops_breaks_keeps_its_overlap(semibold):
+    """pathops gives a wrong union for tau at Semibold: the stem top is on the bar top."""
+    assert "tau" in semibold.restored
+    assert "tau" in _flagged(semibold)
+
+
+def test_a_static_glyph_without_the_overlap_flag_has_no_overlap(semibold):
+    glyphs, flagged = semibold.getGlyphSet(), _flagged(semibold)
+    glyf = semibold["glyf"]
+    simple = [g for g in semibold.getGlyphOrder() if g not in flagged
+              and not glyf[g].isComposite() and glyf[g].numberOfContours > 0]
+    assert len(flagged) < 20
+    assert [g for g in simple if abs(_area(glyphs, g, False) - _area(glyphs, g, True)) > 1] == []
+
+
+def test_duplicate_components_are_removed(fonts):
+    """LatoVar f_j has the component f_uni0237 two times at the same position."""
+    font = instancer.instantiateVariableFont(fonts[0], {"wght": 400, "SERF": 100})
+    static._drop_duplicate_components(font)
+    assert [c.glyphName for c in font["glyf"]["f_j"].components] == ["dotaccent.i", "f_uni0237"]
