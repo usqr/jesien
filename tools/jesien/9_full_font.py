@@ -286,5 +286,7 @@ if __name__ == "__main__" and not os.environ.get("ONLY_PLAN"):
     for n in list(vf["name"].names):
         if n.nameID in (7, 12): vf["name"].names.remove(n)  # the Lato trademark and its vendor URL do not apply
         elif n.nameID in NAMES: n.string = NAMES[n.nameID]
+    spec = importlib.util.spec_from_file_location("jesien_names", HERE + "/12_names.py"); NM = importlib.util.module_from_spec(spec); spec.loader.exec_module(NM)
+    NM.name_instances(vf)  # the named instances: 12_names.py, see its docstring
     vf.save(out + "/Jesien[SERF,wght].ttf"); vf.flavor = "woff2"; vf.save(out + "/Jesien[SERF,wght].woff2")
     print(len(order), "glyphs", os.path.getsize(out + "/Jesien[SERF,wght].ttf"), os.path.getsize(out + "/Jesien[SERF,wght].woff2"))

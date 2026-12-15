@@ -15,11 +15,18 @@ font. Accents, math signs, and arrows do not change. Greek small letters,
 Coptic, and punctuation get contrast only.
 
 - Font: `build/Jesien/fonts/Jesien[SERF,wght].ttf` and `.woff2`
+
+The font has 18 named instances: the 9 LatoVar weights (Hairline to Black) at
+`SERF` 100, and the same weights at `SERF` 0 with the style names `Sans`,
+`Sans Bold`, and so on. Installed fonts show only these instances in font
+menus and in Chrome and Edge. To use other `SERF` values, use the `.woff2`
+file with `font-variation-settings` on a web page.
+
 - Glyph page with sliders: [docs/jesien-glyph-set.html](docs/jesien-glyph-set.html)
 - Design notes: [tools/jesien/DESIGN.md](tools/jesien/DESIGN.md)
 - Tests: `uv run pytest tests/test_jesien.py`
 
-Build the font from the LatoVar font (about 1.5 minutes):
+Build the font from the LatoVar font (about 2 minutes):
 
 ```sh
 mkdir -p /tmp/jesien-work
@@ -36,6 +43,9 @@ Known limits:
   a looser kern in that master.
 - At weight 100 some joins have small bends.
 - There is no italic.
+- On Linux, fontconfig puts all instances in the family `Jesien`. A CSS
+  `font-family` and `font-weight` select the serif instance. To get a sans
+  instance, select its style name, for example `Jesien:style=Sans Bold`.
 
 Jesien is a fork of [usqr/lato-var](https://github.com/usqr/lato-var). It is a
 Modified Version of the Lato fonts under the SIL Open Font License. "Lato" is a

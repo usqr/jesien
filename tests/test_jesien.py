@@ -47,6 +47,52 @@ def test_axes(fonts):
     assert axes == {"wght": (100, 400, 900), "SERF": (0, 100, 100)}
 
 
+WEIGHTS = {100: "Hairline", 200: "Thin", 300: "Light", 400: "Regular", 500: "Medium",
+           600: "Semibold", 700: "Bold", 800: "Heavy", 900: "Black"}
+
+
+def _instances(font: TTFont) -> dict:
+    name = font["name"]
+    return {(i.coordinates["wght"], i.coordinates["SERF"]):
+            (name.getDebugName(i.subfamilyNameID), name.getDebugName(i.postscriptNameID))
+            for i in font["fvar"].instances}
+
+
+def test_named_instances_cover_each_weight_at_serf_0_and_100(fonts):
+    jesien, _ = fonts
+    instances = _instances(jesien)
+    assert len(jesien["fvar"].instances) == 18
+    for weight, style in WEIGHTS.items():
+        assert instances[weight, 100] == (style, f"Jesien-{style}")
+        sans = "Sans" if style == "Regular" else f"Sans {style}"
+        assert instances[weight, 0] == (sans, f"Jesien-{sans.replace(' ', '')}")
+
+
+def test_stat_names_each_instance_value(fonts):
+    jesien, _ = fonts
+    stat, name = jesien["STAT"].table, jesien["name"]
+    axes = [a.AxisTag for a in stat.DesignAxisRecord.Axis]
+    values = {(axes[v.AxisIndex], v.Value): (name.getDebugName(v.ValueNameID), v.Flags & 2)
+              for v in stat.AxisValueArray.AxisValue}
+    for weight, style in WEIGHTS.items():
+        assert values["wght", weight] == (style, 2 if weight == 400 else 0)
+    assert values["SERF", 100] == ("Serif", 2)
+    assert values["SERF", 0] == ("Sans", 0)
+    assert name.getDebugName(stat.ElidedFallbackNameID) == "Regular"
+
+
+def test_no_unused_names(fonts):
+    jesien, _ = fonts
+    used = {a.axisNameID for a in jesien["fvar"].axes}
+    used |= {i.subfamilyNameID for i in jesien["fvar"].instances}
+    used |= {i.postscriptNameID for i in jesien["fvar"].instances}
+    stat = jesien["STAT"].table
+    used |= {v.ValueNameID for v in stat.AxisValueArray.AxisValue}
+    used |= {a.AxisNameID for a in stat.DesignAxisRecord.Axis} | {stat.ElidedFallbackNameID}
+    assert {n.nameID for n in jesien["name"].names if n.nameID > 255} <= used
+    assert jesien["name"].getDebugName(4) == "Jesien Regular"
+
+
 @pytest.mark.parametrize("weight", [100, 400, 900])
 def test_serf_zero_keeps_latovar_widths(fonts, weight):
     jesien, latovar = fonts
